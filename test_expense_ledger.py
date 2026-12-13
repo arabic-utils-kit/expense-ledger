@@ -123,5 +123,35 @@ class TestCli(LedgerTestCase):
         self.assertEqual(rc, 2)
 
 
+
+
+class TestMonthFilter(LedgerTestCase):
+    def test_rejects_loose_month_prefix(self):
+        with self.assertRaises(m.LedgerError):
+            m._filter([], month="2024-1")
+
+    def test_rejects_bad_month(self):
+        with self.assertRaises(m.LedgerError):
+            m._filter([], month="2024-13")
+
+    def test_valid_month_matches_only_that_month(self):
+        rows = [
+            {"date": "2024-10-05", "type": "expense", "amount": "3",
+             "category": "a", "note": ""},
+            {"date": "2024-01-05", "type": "expense", "amount": "9",
+             "category": "b", "note": ""},
+        ]
+        self.assertEqual([r["date"] for r in m._filter(rows, month="2024-01")],
+                         ["2024-01-05"])
+
+
+class TestMalformedRows(LedgerTestCase):
+    def test_summarize_reports_bad_amount_as_ledger_error(self):
+        self.path.write_text(
+            "date,type,amount,category,note\n2024-01-01,expense,abc,x,\n",
+            encoding="utf-8")
+        with self.assertRaises(m.LedgerError):
+            m.summarize(m._read_rows(self.path))
+
 if __name__ == "__main__":
     unittest.main()
