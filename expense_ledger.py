@@ -70,7 +70,20 @@ def add_entry(path, amount, category, note="", entry_type="expense",
     return rows[-1]
 
 
+def _check_month(month):
+    """Validate a YYYY-MM month filter; a loose prefix like 2024-1 would
+    otherwise also match 2024-10, 2024-11 and 2024-12."""
+    try:
+        date.fromisoformat(month + "-01")
+    except (ValueError, TypeError):
+        raise LedgerError("invalid month %r (expected YYYY-MM)" % month)
+    if len(month) != 7:
+        raise LedgerError("invalid month %r (expected YYYY-MM)" % month)
+
+
 def _filter(rows, month=None, entry_type=None):
+    if month:
+        _check_month(month)
     out = []
     for row in rows:
         if month and not row["date"].startswith(month):
@@ -86,7 +99,11 @@ def summarize(rows, month=None):
     by_category = defaultdict(Decimal)
     income_total = Decimal("0")
     for row in _filter(rows, month):
-        amount = Decimal(row["amount"])
+        try:
+            amount = Decimal(row["amount"])
+        except InvalidOperation:
+            raise LedgerError(
+                "invalid amount %r in entry dated %s" % (row["amount"], row["date"]))
         if row["type"] == "income":
             income_total += amount
         else:
